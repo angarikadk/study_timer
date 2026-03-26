@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bright Study Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg: #f0fdf4; /* Bright Minty White */
+            --primary: #10b981; /* Fresh Green */
+            --secondary: #6366f1; /* Indigo */
+            --dark: #1e293b;
+            --white: #ffffff;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg);
+            color: var(--dark);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* Navigation Bar */
+        nav {
+            background: var(--dark);
+            color: white;
+            padding: 15px 50px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .nav-links span {
+            margin-left: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+
+        .nav-links span:hover { color: var(--primary); }
+
+        /* Main Workspace */
+        .workspace {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            gap: 40px;
+        }
+
+        .timer-card {
+            background: var(--white);
+            padding: 50px;
+            border-radius: 40px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.05);
+            text-align: center;
+            width: 450px;
+        }
+
+        .timer-circle-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin: 0 auto 30px;
+        }
+
+        #timeDisplay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3.5rem;
+            font-weight: 700;
+        }
+
+        /* Inputs & Buttons */
+        .input-styled {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e2e8f0;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .input-styled:focus { border-color: var(--primary); }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border-radius: 15px;
+            border: none;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .btn-main { background: var(--primary); color: white; margin-bottom: 15px; }
+        .btn-sub { background: var(--secondary); color: white; }
+
+        /* Sidebar Log (Current Session) */
+        .current-log {
+            width: 350px;
+            background: var(--white);
+            padding: 30px;
+            border-radius: 40px;
+            max-height: 600px;
+            overflow-y: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+        }
+
+        /* Report Modal (Hidden by default) */
+        #reportModal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(5px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: var(--white);
+            padding: 40px;
+            border-radius: 30px;
+            width: 80%;
+            max-width: 800px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            background: #f8fafc;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 15px;
+            cursor: pointer;
+            border-left: 5px solid var(--primary);
+        }
+
+        .subtopic-detail {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-top: 10px;
+            padding-left: 15px;
+            display: none; /* Shown on click */
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div style="font-size: 1.5rem; font-weight: 700;">STUDY<span style="color:var(--primary)">PRO</span></div>
+        <div class="nav-links">
+            <span onclick="toggleModal('reportModal')">📊 Progress Report</span>
+            <span onclick="location.reload()">🔄 Reset View</span>
+        </div>
+    </nav>
+
+    <div class="workspace">
+        <div class="timer-card">
+            <input type="text" id="subjectInp" class="input-styled" placeholder="Subject Name...">
+            
+            <div class="timer-circle-container">
+                <canvas id="mainTimerChart"></canvas>
+                <div id="timeDisplay">00:00</div>
+            </div>
+
+            <button class="btn btn-main" id="startBtn" onclick="toggleTimer()">Start Studying</button>
+            
+            <div id="subtopicArea" style="display:none;">
+                <input type="text" id="subtopicInp" class="input-styled" placeholder="Subtopic (Optional)">
+                <button class="btn btn-sub" onclick="markSubtopic()">Mark Topic Done</button>
+            </div>
+        </div>
+
+        <div class="current-log">
+            <h3>Live Session Log</h3>
+            <div id="liveList">
+                <p style="color:#94a3b8">Session data will appear here...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportModal" onclick="toggleModal('reportModal')">
+        <div class="modal-content" onclick="event.stopPropagation()">
+            <div style="display:flex; justify-content: space-between; align-items: center;">
+                <h2>Weekly Analysis & History</h2>
+                <button onclick="toggleModal('reportModal')" style="padding: 5px 15px; border-radius: 5px;">Close</button>
+            </div>
+            <hr>
+            <div id="historyContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let seconds = 0;
+        let lastMarkSeconds = 0;
+        let isRunning = false;
+        let timerInterval;
+        let sessionData = [];
+
+        // Chart Initialization
+        const ctx = document.getElementById('mainTimerChart').getContext('2d');
+        const timerChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: { datasets: [{ data: [0, 60], backgroundColor: ['#10b981', '#e2e8f0'], borderWidth: 0 }] },
+            options: { cutout: '85%', plugins: { tooltip: false } }
+        });
+
+        function toggleTimer() {
+            const sub = document.getElementById('subjectInp');
+            if (!isRunning) {
+                if (!sub.value) return alert("Pehle Subject ka naam likho!");
+                isRunning = true;
+                sub.disabled = true;
+                document.getElementById('startBtn').innerText = "Finish & Save";
+                document.getElementById('subtopicArea').style.display = "block";
+                timerInterval = setInterval(tick, 1000);
+            } else {
+                saveAll();
+            }
+        }
+
+        function tick() {
+            seconds++;
+            let m = Math.floor(seconds / 60);
+            let s = seconds % 60;
+            document.getElementById('timeDisplay').innerText = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            
+            timerChart.data.datasets[0].data[0] = s;
+            timerChart.data.datasets[0].data[1] = 60 - s;
+            timerChart.update('none');
+        }
+
+        function markSubtopic() {
+            const inp = document.getElementById('subtopicInp');
+            const name = inp.value || `Task ${sessionData.length + 1}`;
+            const currentTime = document.getElementById('timeDisplay').innerText;
+            
+            const durationSecs = seconds - lastMarkSeconds;
+            const durM = Math.floor(durationSecs / 60);
+            const durS = durationSecs % 60;
+            const durationString = `${durM}m ${durS}s`;
+
+            const entry = { name, at: currentTime, duration: durationString };
+            sessionData.push(entry);
+
+            // Update live list
+            const list = document.getElementById('liveList');
+            if(sessionData.length === 1) list.innerHTML = "";
+            list.innerHTML += `<div style="padding:10px; border-bottom:1px solid #eee;">
+                <strong>${name}</strong> <br> 
+                <small>Marked at: ${currentTime} (Took: ${durationString})</small>
+            </div>`;
+
+            lastMarkSeconds = seconds;
+            inp.value = "";
+        }
+
+        function saveAll() {
+            clearInterval(timerInterval);
+            let history = JSON.parse(localStorage.getItem('studyPro_v3') || "[]");
+            history.push({
+                subject: document.getElementById('subjectInp').value,
+                totalTime: document.getElementById('timeDisplay').innerText,
+                date: new Date().toLocaleDateString(),
+                details: sessionData
+            });
+            localStorage.setItem('studyPro_v3', JSON.stringify(history));
+            alert("Session Saved!");
+            location.reload();
+        }
+
+        function toggleModal(id) {
+            const m = document.getElementById(id);
+            m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+            if(id === 'reportModal') loadHistory();
+        }
+
+        function loadHistory() {
+            const container = document.getElementById('historyContainer');
+            const history = JSON.parse(localStorage.getItem('studyPro_v3') || "[]");
+            container.innerHTML = history.length ? "" : "No records yet.";
+
+            history.reverse().forEach((item, index) => {
+                let detailsHtml = item.details.map(d => 
+                    `<div>• ${d.name} | Marked @ ${d.at} | Time Spent: ${d.duration}</div>`
+                ).join("");
+
+                container.innerHTML += `
+                    <div class="history-item" onclick="toggleDetails(${index})">
+                        <div style="display:flex; justify-content:space-between">
+                            <strong>${item.subject}</strong>
+                            <span>${item.totalTime} Total</span>
+                        </div>
+                        <div id="details-${index}" class="subtopic-detail">
+                            <hr>
+                            ${detailsHtml}
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function toggleDetails(idx) {
+            const d = document.getElementById(`details-${idx}`);
+            d.style.display = (d.style.display === 'block') ? 'none' : 'block';
+        }
+    </script>
+</body>
+</html>
